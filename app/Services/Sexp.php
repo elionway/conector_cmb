@@ -318,6 +318,11 @@ class Sexp {
 
     private function sendSoap(array $params, ?callable $capture = null): Response
     {
+        $body = $params['soapenv:Envelope']['soapenv:Body'];
+        $action = array_key_first($body);
+        $key = $body[$action]['chaveUnica'] ?? $body[$action]['remessa']['chaveUnica'];
+        $context = ['tentativa' => bin2hex(random_bytes(8)), 'operacao' => $action];
+        $dir = storage_path('logs/sexp');
         $params = $this->createXmlFromArray($params);
 
         $url = self::WSDL;
@@ -327,15 +332,33 @@ class Sexp {
             $capture($params, $url, $contentType);
         }
 
-        $request = Http::withHeaders([
-            'Content-Type' => 'text/xml;charset=UTF-8', 
-            'Accept-Encoding' => 'gzip, deflate'
-        ])
-        ->withBody($params, $contentType)
-        ->post($url);
+        SexpExchangeLog::append($dir, $key, $context + ['evento' => 'envio', 'metodo' => 'POST', 'url' => $url,
+            'content_type' => $contentType, 'xml' => SexpExchangeLog::protect($params)]);
+        try {
+            $request = Http::withHeaders([
+                'Content-Type' => 'text/xml;charset=UTF-8',
+                'Accept-Encoding' => 'gzip, deflate',
+            ])->withBody($params, $contentType)->post($url);
+        } catch (\Throwable $error) {
+            $this->logSoapResult($dir, $key, $context + ['evento' => 'erro_transporte', 'tipo' => get_class($error),
+                'mensagem' => SexpExchangeLog::protect($error->getMessage())]);
+            throw $error;
+        }
+        $this->logSoapResult($dir, $key, $context + ['evento' => 'resposta', 'http' => $request->status(),
+            'corpo' => SexpExchangeLog::protect($request->body())]);
 
         app(ConnectorAudit::class)->record('sexp.http_received', ['http_status'=>$request->status()]);
         return $request;
+    }
+
+    private function logSoapResult(string $dir, string $key, array $event): void
+    {
+        try {
+            SexpExchangeLog::append($dir, $key, $event);
+        } catch (\Throwable $error) {
+            // A remote write may have succeeded. A disk error must not trigger a resend.
+            error_log('Falha ao gravar resultado SOAP da tentativa ' . $event['tentativa']);
+        }
     }
 
     private function createXmlFromArray(array $params): string
@@ -360,36 +383,16 @@ class Sexp {
         ];
     }
 
-    private function package(array $order): array
-    {
-        $package['height'] = 0;
-
-        $package['length'] = 0;
-
-        $package['width'] = 0;
-
-        $package['weight'] = 0;
-
-        foreach ($order['products'] as $product) {
-            $package['weight'] += $product['weight'] * $product['quantity'];
-
-            $package['height'] += $product['height'] * $product['quantity'];
-
-            $package['length'] += $product['length'] * $product['quantity'];
-
-            $package['width'] += $product['width'] * $product['quantity'];
-        }
-
-        return $package;
-    }
-
     private function formatOrderDataToSexp(array $order): array
     {
-        $package = $this->package($order);
+        $package = ShippingPackage::packageType($order);
 
         return [
+            'altura'          => number_format((float)$package['height'], 3, '.', ''),
             'chaveUnica'      => 'ECMB' . str_pad($order['order_id'], 9, '0', STR_PAD_LEFT),
+            'codigoCliente'   => 1,
             'codigoProduto'   => '803479',
+            'comprimento'     => number_format((float)$package['length'], 3, '.', ''),
             'enderecoDevolucao' => $this->address(),
             'enderecoPrincipal' => [
                 'bairro'      => Erp::prepareDistrict($order),                
@@ -401,16 +404,13 @@ class Sexp {
                 'uf'          => Erp::prepareState($order),
             ],
             'idServico'       => ShippingCarrier::sexpServiceId($order),
+            'largura'         => number_format((float)$package['width'] , 3, '.', ''),
             'nomeCliente'     => Erp::prepareFullname($order),
-            'codigoCliente'   => 1,
+            'peso'            => number_format(ShippingPackage::totalWeight($order, $package['weight']), 3, '.', ''),
             'quantidade'      => $this->totalProductQuantities($order['products']),
             'responsavelRecebimento' => ShippingRecipient::fromOrder($order),
             'tipoEmbalagem'   => 'CAIXA/PACOTE',
             'valor'           => $order['total'],
-            'altura'          => number_format((float)$package['height'], 3, '.', ''),
-            'comprimento'     => number_format((float)$package['length'], 3, '.', ''),
-            'largura'         => number_format((float)$package['width'] , 3, '.', ''),
-            'peso'            => number_format((float)$package['weight'], 3, '.', ''),
         ];
     }
 

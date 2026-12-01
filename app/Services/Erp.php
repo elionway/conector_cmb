@@ -765,7 +765,7 @@ class Erp {
     {
         $paymentData = $this->parsePaymentMethodData($order);
 
-        $packageType = $this->packageType($order);
+        $packageType = ShippingPackage::packageType($order);
 
         return [
             'PV_APLIC'   => Erp::applicationCode(),
@@ -789,8 +789,8 @@ class Erp {
             'PV_SEQUEN'  => '',
             'PV_DELET'   => '',
             'PV_TPINF'   => 0,
-            'PV_PBRUTO'  => $this->totalWeight($order, 0),
-            'PV_PESOL'   => $this->totalWeight($order, 0),
+            'PV_PBRUTO'  => ShippingPackage::totalWeight($order, 0),
+            'PV_PESOL'   => ShippingPackage::totalWeight($order, 0),
             'PV_FRETE'   => $this->shipping($order['totals']),
             'PV_ESPECV'  => $packageType['type'],
             'PV_OBJETO'  => $this->preparePvObject($order , $packageType),
@@ -815,55 +815,8 @@ class Erp {
 
             $tracking_number = $sexpOrder['numeroPostagem'];
             
-            return "{$tracking_number} (" . number_format($packageType["width"], 2, '.', '') . " x " . number_format($packageType["height"], 2, '.', '') . " x " . number_format($packageType["length"], 2, '.', '') . ", " . number_format($this->totalWeight($order, $packageType['weight']), 3, '.', '') . ")";
+            return "{$tracking_number} (" . number_format($packageType["width"], 2, '.', '') . " x " . number_format($packageType["height"], 2, '.', '') . " x " . number_format($packageType["length"], 2, '.', '') . ", " . number_format(ShippingPackage::totalWeight($order, $packageType['weight']), 3, '.', '') . ")";
 
-        
-    }
-
-    private function totalWeight(array $order, $packageWeight)
-    {
-        $weight = $packageWeight;
-
-        foreach ($order['products'] as $product) {
-            $weight += $product['quantity'] * $product['weight'];
-        }
-
-        return $weight;
-    }
-
-    private function packageType(array $order)
-    {
-        $count = 0;
-
-        foreach ($order['products'] as $product) {
-            $count += $product['quantity'];
-        }
-        
-        if ($count <= 2) {
-            return [
-                'type' => 'ENVELOPE',
-                'height' => 20,
-                'width' => 1,
-                'length' => 28,
-                'weight' => 0.022,
-            ];
-        } elseif ($count <= 5) {
-            return [
-                'type' => 'CAIXA',
-                'height' => 9,
-                'width' => 14,
-                'length' => 18,
-                'weight' => 0.086,
-            ];
-        } else {
-            return [
-                'type' => 'CAIXA',
-                'height' => 9,
-                'width' => 18,
-                'length' => 27,
-                'weight' => 0.142,
-            ];
-        } 
         
     }
 

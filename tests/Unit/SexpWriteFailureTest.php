@@ -23,7 +23,8 @@ class SexpWriteFailureTest extends TestCase
         return [
             [500, $fault, 'http=500 motivo=soap_fault faultcode=s:Client faultstring=Nota já vinculada'],
             [200, $fault, 'http=200 motivo=soap_fault'],
-            [500, str_replace('Nota já vinculada', 'token: privado', $fault), 'faultstring=[omitido]'],
+            [500, str_replace('Nota já vinculada', 'token: privado', $fault), 'faultstring=[conteúdo protegido: possível credencial]'],
+            [500, str_replace('Nota já vinculada', 'PPN-046: pacote=123456789; comprimento obrigatório', $fault), 'faultstring=PPN-046: pacote=123456789; comprimento obrigatório'],
             [200, '<outra/>', 'recebido=outra esperado=informarNFResponse'],
             [503, '', 'http=503 motivo=erro_http'],
             [502, '<', 'http=502 motivo=xml_ausente_ou_invalido'],
