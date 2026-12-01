@@ -71,7 +71,7 @@ class UpdateOrderInvoice extends Command
                     continue;
                 } catch (\Throwable $error) {
                     \App\Services\ConnectorAlertReporter::reportSafely($error, 'sexp');
-                    $this->error("Pedido {$order['order_id']}: falha na integração com o SEXP.");
+                    $this->error("Pedido {$order['order_id']}: falha na integração com o SEXP. Log SOAP: storage/logs/sexp/{$order['order_id']}.log");
                     $failed = true;
                     continue;
                 }

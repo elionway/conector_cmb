@@ -52,9 +52,6 @@ class SexpWriteFailure extends RuntimeException
         if ($value === '') {
             return 'ausente';
         }
-        if (preg_match('/senha|password|secret|token|authorization|bearer|credential|credencial|https?:|[<>@=]|\b[A-Za-z0-9+\/_-]{30,}\b/i', $value)) {
-            return '[omitido]';
-        }
-        return mb_substr(preg_replace('/\d{5,}/', '[numero]', $value), 0, 200);
+        return \App\Services\SexpExchangeLog::protect($value);
     }
 }
