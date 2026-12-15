@@ -203,7 +203,15 @@ class Opencart {
             return  true;
         }
 
-        $order_formated_data = Erp::formatOrderDataToErp($order);
+        try {
+            $order_formated_data = Erp::formatOrderDataToErp($order);
+        } catch (\DomainException $error) {
+            $this->error_validate_data = [
+                'billing' => ['RA' => [htmlspecialchars($error->getMessage(), ENT_QUOTES, 'UTF-8')]],
+            ];
+
+            return false;
+        }
         $order_id = $order['order_id'];
        
         $customer =  $order_formated_data['customer']??[];
