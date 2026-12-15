@@ -651,64 +651,12 @@ class Erp {
         return 0;
     }
 
-    private function prepareSeparetedProducts(array $order): array
-    {
-        $data = [];
-
-        $amountAll = 0;
-        
-        $weightAll = 0;
-
-        $hasBc = false;
-
-        foreach ($order['products'] as $product) {
-            $amountAll += $product['total'];
-
-            $weightAll += $product['weight'];
-
-            if ($this->isBc($product)) {
-
-                $hasBc = true;
-
-                continue;
-            }
-
-        }
-
-        $data = [
-            'all' => [
-                'amount' => $amountAll,
-                'weight' => $weightAll ?? 1,
-            ],
-            'nonbc' => [
-                'prefix' => '4',
-                'amount' => $amountAll,
-                'weight' => $weightAll ?? 1,
-            ],
-        ];
-
-        $shipping_order = $this->shipping($order['totals']) / $data['all']['weight'];
-
-        if ($hasBc) {
-            $data['bc'] = [
-                'prefix' => '4BC',
-                'amount' => $amountAll,
-                'weight' => $weightAll,
-            ];
-
-            $data['bc']['shipping_amount'] = $shipping_order * $data['bc']['weight']; 
-        }
-
-        $data['nonbc']['shipping_amount'] = $shipping_order * $data['nonbc']['weight']; 
-
-        unset($data['all']);
-
-        return $data;
-    }
-
     private function getBillingData(array $order): array
     {
-        $bills = self::prepareSeparetedProducts($order);
+        $bills = RaBillingSplitter::split(
+            $order['products'],
+            $this->shipping($order['totals'])
+        );
 
         $data = [];
 
