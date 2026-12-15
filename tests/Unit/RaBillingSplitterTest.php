@@ -37,13 +37,23 @@ final class RaBillingSplitterTest extends TestCase
         ], 25));
     }
 
+    public function testMedalAndSouvenirGenerateOneTitleWithAllShipping(): void
+    {
+        $this->assertSame([
+            ['prefix' => '4', 'amount' => 850.0, 'shipping_amount' => 98.98],
+        ], RaBillingSplitter::split([
+            ['product_id' => 176, 'cest' => '1', 'total' => 400],
+            ['product_id' => 222, 'cest' => '4', 'total' => 450],
+        ], 98.98));
+    }
+
     public function testUnsupportedClassificationStopsRaGeneration(): void
     {
         $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('Produto 40 sem classificação válida para RA (cest=4).');
+        $this->expectExceptionMessage('Produto 40 sem classificação válida para RA (cest=9).');
 
         RaBillingSplitter::split([
-            ['product_id' => 40, 'cest' => '4', 'total' => 10],
+            ['product_id' => 40, 'cest' => '9', 'total' => 10],
         ], 5);
     }
 }

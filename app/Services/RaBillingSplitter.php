@@ -6,23 +6,23 @@ use DomainException;
 
 final class RaBillingSplitter
 {
-    private const MEDAL = '1';
+    private const PREFIX_FOUR_TYPES = ['1', '4']; // Medalha e suvenir.
 
     private const COINS = ['2', '3'];
 
     public static function split(array $products, float $shipping): array
     {
-        $amounts = ['medal' => 0.0, 'coin' => 0.0];
-        $hasMedal = false;
+        $amounts = ['prefixFour' => 0.0, 'coin' => 0.0];
+        $hasPrefixFour = false;
         $hasCoin = false;
 
         foreach ($products as $product) {
             $classification = (string)($product['cest'] ?? '');
             $amount = (float)($product['total'] ?? 0);
 
-            if ($classification === self::MEDAL) {
-                $hasMedal = true;
-                $amounts['medal'] += $amount;
+            if (in_array($classification, self::PREFIX_FOUR_TYPES, true)) {
+                $hasPrefixFour = true;
+                $amounts['prefixFour'] += $amount;
                 continue;
             }
 
@@ -41,10 +41,10 @@ final class RaBillingSplitter
 
         $bills = [];
 
-        if ($hasMedal) {
+        if ($hasPrefixFour) {
             $bills[] = [
                 'prefix' => '4',
-                'amount' => $amounts['medal'],
+                'amount' => $amounts['prefixFour'],
                 'shipping_amount' => $shipping,
             ];
         }
@@ -53,7 +53,7 @@ final class RaBillingSplitter
             $bills[] = [
                 'prefix' => '4BC',
                 'amount' => $amounts['coin'],
-                'shipping_amount' => $hasMedal ? 0.0 : $shipping,
+                'shipping_amount' => $hasPrefixFour ? 0.0 : $shipping,
             ];
         }
 
